@@ -34,6 +34,9 @@ class _ScanScreenState extends State<ScanScreen> {
   Future<void> _saveQueue = Future<void>.value();
 
   bool _isBlockScanner = false;
+  bool _hasUnsavedChanges = false;
+  bool _isExitDialogOpen = false;
+  List<ScannedItem> _savedItemsSnapshot = [];
   bool _isLoading = true;
   bool _loadFailed = false;
   bool _lowBatteryPromptShown = false;
@@ -69,6 +72,8 @@ class _ScanScreenState extends State<ScanScreen> {
           ..clear()
           ..addAll(items);
         _lastItem = items.isEmpty ? null : items.first;
+        _savedItemsSnapshot = _copyItems(items);
+        _hasUnsavedChanges = false;
         _isLoading = false;
       });
       _maybeShowLowBatteryPrompt();
@@ -114,17 +119,23 @@ class _ScanScreenState extends State<ScanScreen> {
     }
   }
 
-  Future<void> _persist() async {
-    final snapshot = _scannedItems
-        .map(
-          (item) => ScannedItem(
-            fullContent: item.fullContent,
-            displayTitle: item.displayTitle,
-            guid: item.guid,
-            quantity: item.quantity,
-          ),
-        )
-        .toList();
+  List<ScannedItem> _copyItems(List<ScannedItem> items) => items
+      .map(
+        (item) => ScannedItem(
+          fullContent: item.fullContent,
+          displayTitle: item.displayTitle,
+          guid: item.guid,
+          quantity: item.quantity,
+        ),
+      )
+      .toList();
+
+  void _markChanged() {
+    _hasUnsavedChanges = true;
+  }
+
+  Future<bool> _persist() async {
+    final snapshot = _copyItems(_scannedItems);
 
     final saveOperation = _saveQueue
         .catchError((Object _) {})
@@ -138,6 +149,7 @@ class _ScanScreenState extends State<ScanScreen> {
 
     try {
       await saveOperation;
+      return true;
     } catch (error, stackTrace) {
       debugPrint('Не удалось сохранить документ: $error');
       debugPrintStack(stackTrace: stackTrace);
@@ -148,6 +160,7 @@ class _ScanScreenState extends State<ScanScreen> {
           ),
         );
       }
+      return false;
     }
   }
 
@@ -159,6 +172,7 @@ class _ScanScreenState extends State<ScanScreen> {
 
     setState(() {
       _isBlockScanner = true;
+      _markChanged();
 
       final index = _scannedItems.indexWhere((item) {
         if (scannedGuid.isNotEmpty) return item.guid == scannedGuid;
@@ -296,6 +310,7 @@ class _ScanScreenState extends State<ScanScreen> {
                       onPressed: () {
                         if (item.quantity <= 1) return;
                         setDialogState(() => item.quantity--);
+                        _markChanged();
                         qtyController.text = item.quantity.toString();
                         setState(() {});
                         unawaited(_persist());
@@ -314,6 +329,7 @@ class _ScanScreenState extends State<ScanScreen> {
                           final quantity = int.tryParse(value);
                           if (quantity == null || quantity < 1) return;
                           item.quantity = quantity;
+                          _markChanged();
                           setState(() {});
                           unawaited(_persist());
                         },
@@ -327,6 +343,7 @@ class _ScanScreenState extends State<ScanScreen> {
                       ),
                       onPressed: () {
                         setDialogState(() => item.quantity++);
+                        _markChanged();
                         qtyController.text = item.quantity.toString();
                         setState(() {});
                         unawaited(_persist());
@@ -396,6 +413,7 @@ class _ScanScreenState extends State<ScanScreen> {
     setState(() {
       _scannedItems.clear();
       _lastItem = null;
+      _markChanged();
     });
     await _persist();
     _requestFocus();
@@ -523,9 +541,81 @@ class _ScanScreenState extends State<ScanScreen> {
     );
   }
 
+
+  Future<void> _saveManually() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final saved = await _persist();
+    if (!mounted || !saved) return;
+
+    setState(() {
+      _savedItemsSnapshot = _copyItems(_scannedItems);
+      _hasUnsavedChanges = false;
+    });
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Документ сохранён')),
+    );
+  }
+
+  Future<void> _confirmExit() async {
+    if (!_hasUnsavedChanges || _isExitDialogOpen) return;
+    _isExitDialogOpen = true;
+
+    final choice = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Сохранить изменения?'),
+        content: const Text(
+          'В документ внесены изменения. Сохранить их перед выходом?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop('cancel'),
+            child: const Text('ПРОДОЛЖИТЬ'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop('discard'),
+            child: const Text('НЕ СОХРАНЯТЬ'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop('save'),
+            child: const Text('СОХРАНИТЬ'),
+          ),
+        ],
+      ),
+    );
+
+    _isExitDialogOpen = false;
+    if (!mounted || choice == null || choice == 'cancel') return;
+
+    if (choice == 'save') {
+      final saved = await _persist();
+      if (!mounted || !saved) return;
+      _savedItemsSnapshot = _copyItems(_scannedItems);
+    } else {
+      setState(() {
+        _scannedItems
+          ..clear()
+          ..addAll(_copyItems(_savedItemsSnapshot));
+        _lastItem = _scannedItems.isEmpty ? null : _scannedItems.first;
+      });
+      final restored = await _persist();
+      if (!mounted || !restored) return;
+    }
+
+    if (!mounted) return;
+    setState(() => _hasUnsavedChanges = false);
+    Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope<void>(
+      canPop: !_hasUnsavedChanges,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) unawaited(_confirmExit());
+      },
+      child: Scaffold(
       backgroundColor: const Color(0xFFF4F7F9),
       appBar: AppBar(
         title: Text(widget.document.name),
@@ -559,6 +649,15 @@ class _ScanScreenState extends State<ScanScreen> {
           ),
         ],
       ),
+      floatingActionButton: _isLoading || _loadFailed
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: _saveManually,
+              backgroundColor: const Color(0xFF003387),
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.save_outlined),
+              label: const Text('Сохранить'),
+            ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _loadFailed
@@ -587,6 +686,7 @@ class _ScanScreenState extends State<ScanScreen> {
                     Expanded(child: _buildItemList()),
                   ],
                 ),
+      ),
     );
   }
 }
