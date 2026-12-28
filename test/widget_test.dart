@@ -71,7 +71,14 @@ void main() {
 
   testWidgets('shows the local inventory document list', (tester) async {
     await tester.pumpWidget(const ScanErpApp());
-    await tester.pumpAndSettle();
+
+    // Document loading performs real dart:io operations. Let those operations
+    // complete outside the widget test's fake-async clock; do not use
+    // pumpAndSettle while the loading indicator may still be animating.
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pump();
 
     expect(find.text('Документы инвентаризации'), findsOneWidget);
     expect(find.textContaining('Нет документов инвентаризации'), findsOneWidget);
