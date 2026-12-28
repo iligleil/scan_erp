@@ -72,13 +72,22 @@ class _InventoryScreenState extends State<InventoryScreen> {
   void _processCode(String rawCode) {
     if (_isBlockScanner) return;
 
-    // Парсим через наш сервис (который мы уже починили для GUID)
     final result = ScannerParser.parseRawCode(rawCode);
+    final String scannedGuid = result['guid']?.toString() ?? '';
 
     setState(() {
       _isBlockScanner = true;
-      
-      int idx = _scannedItems.indexWhere((item) => item.displayTitle == result['title']);
+
+      // GUID идентифицирует объект: одинаковые наименования с разными GUID
+      // должны оставаться отдельными строками. Для старых QR без GUID
+      // сохраняем прежнее объединение по наименованию.
+      int idx = _scannedItems.indexWhere((item) {
+        if (scannedGuid.isNotEmpty) {
+          return item.guid == scannedGuid;
+        }
+        return item.guid.isEmpty && item.displayTitle == result['title'];
+      });
+
       if (idx != -1) {
         _scannedItems[idx].quantity++;
         final item = _scannedItems.removeAt(idx);
@@ -86,22 +95,21 @@ class _InventoryScreenState extends State<InventoryScreen> {
         _lastItem = item;
       } else {
         final newItem = ScannedItem(
-          fullContent: result['cleanJson'], 
-          displayTitle: result['title'], 
-          quantity: 1
+          fullContent: result['cleanJson'],
+          displayTitle: result['title'],
+          guid: scannedGuid,
+          quantity: 1,
         );
         _scannedItems.insert(0, newItem);
         _lastItem = newItem;
       }
-      
-      // В режиме Clipboard лучше очищать контроллер вот так:
+
       _controller.value = TextEditingValue.empty;
     });
 
-    // Блокировка на 500мс (вместо 1000мс), так как в буфере нет «дребезга» клавиш
     Future.delayed(const Duration(milliseconds: 500), () {
       if (mounted) {
-        _controller.clear(); 
+        _controller.clear();
         setState(() => _isBlockScanner = false);
         _requestFocus();
       }
@@ -203,10 +211,9 @@ class _InventoryScreenState extends State<InventoryScreen> {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () async {
-          // Сначала снимаем фокус, чтобы клавиатура/сканер не мешали диалогу
-          _focusNode.unfocus(); 
+          _focusNode.unfocus();
           await ExportService.exportToInventoryJson(_scannedItems);
-          _requestFocus(); // Возвращаем фокус после закрытия диалога
+          _requestFocus();
         },
         backgroundColor: const Color(0xFF003387),
         child: const Icon(Icons.save, color: Colors.white),
@@ -273,11 +280,11 @@ class _InventoryScreenState extends State<InventoryScreen> {
             ),
             child: ListTile(
               onTap: () => _showEditDialog(item),
-              leading: isLatest 
+              leading: isLatest
                 ? const Icon(Icons.stars, color: Color(0xFF43B02A), size: 30)
                 : Container(width: 4, height: 30, color: const Color(0xFF003387)),
               title: Text(
-                item.displayTitle, 
+                item.displayTitle,
                 style: TextStyle(fontWeight: FontWeight.bold, color: isLatest ? const Color(0xFF43B02A) : Colors.black87),
               ),
               subtitle: Text("Количество: ${item.quantity}"),
