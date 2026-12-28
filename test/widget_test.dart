@@ -1,8 +1,9 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:scan_erp/main.dart';
+import 'package:scan_erp/screens/document_list_screen.dart';
 import 'package:scan_erp/models/scanned_item.dart';
 import 'package:scan_erp/services/document_storage_service.dart';
 import 'package:scan_erp/services/scanner_parser.dart';
@@ -70,15 +71,12 @@ void main() {
   });
 
   testWidgets('shows the local inventory document list', (tester) async {
-    await tester.pumpWidget(const ScanErpApp());
-
-    // Document loading performs real dart:io operations. Let those operations
-    // complete outside the widget test's fake-async clock; do not use
-    // pumpAndSettle while the loading indicator may still be animating.
-    await tester.runAsync(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    });
-    await tester.pump();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DocumentListScreen(loadDocuments: () async => []),
+      ),
+    );
+    await tester.pumpAndSettle();
 
     expect(find.text('Документы инвентаризации'), findsOneWidget);
     expect(find.textContaining('Нет документов инвентаризации'), findsOneWidget);
