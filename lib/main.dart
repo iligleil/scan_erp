@@ -130,12 +130,12 @@ class _InventoryScreenState extends State<InventoryScreen> {
           ),
           FilledButton(
             onPressed: () async {
-              final saved = await _shareDocument();
+              final shared = await _shareDocument();
               if (!mounted || !dialogContext.mounted) return;
-              if (saved) {
+              if (shared) {
                 Navigator.of(dialogContext).pop();
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Документ передан в приложение')),
+                  const SnackBar(content: Text('Передача документа запущена')),
                 );
               } else {
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -205,8 +205,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
     }
 
     if (decision == 'save') {
-      final saved = await _shareDocument();
-      if (saved && mounted) {
+      final shared = await _shareDocument();
+      if (shared && mounted) {
         await SystemNavigator.pop();
       } else if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -221,9 +221,9 @@ class _InventoryScreenState extends State<InventoryScreen> {
   Future<bool> _shareDocument() async {
     if (_scannedItems.isEmpty) return false;
     _focusNode.unfocus();
-    final saved = await ExportService.exportToInventoryJson(_scannedItems);
+    final shared = await ExportService.exportToInventoryJson(_scannedItems);
     if (mounted) _requestFocus();
-    return saved;
+    return shared;
   }
 
   void _processCode(String rawCode) {
@@ -390,10 +390,10 @@ class _InventoryScreenState extends State<InventoryScreen> {
         ),
         floatingActionButton: FloatingActionButton(
           onPressed: () async {
-            final saved = await _shareDocument();
-            if (saved && mounted) {
+            final shared = await _shareDocument();
+            if (shared && mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Документ передан в приложение')),
+                const SnackBar(content: Text('Передача документа запущена')),
               );
             }
           },
