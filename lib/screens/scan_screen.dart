@@ -487,6 +487,7 @@ class _ScanScreenState extends State<ScanScreen> {
             setState(() {
               _scannedItems.remove(item);
               if (_lastItem == item) _lastItem = null;
+              _markChanged();
             });
             unawaited(_persist());
           },
