@@ -114,6 +114,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
   }
 
   Future<void> _showLowBatteryDialog() async {
+    final messenger = ScaffoldMessenger.of(context);
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -134,11 +135,11 @@ class _InventoryScreenState extends State<InventoryScreen> {
               if (!mounted || !dialogContext.mounted) return;
               if (shared) {
                 Navigator.of(dialogContext).pop();
-                ScaffoldMessenger.of(context).showSnackBar(
+                messenger.showSnackBar(
                   const SnackBar(content: Text('Передача документа запущена')),
                 );
               } else {
-                ScaffoldMessenger.of(context).showSnackBar(
+                messenger.showSnackBar(
                   const SnackBar(
                     content: Text('Передача отменена или не удалась'),
                   ),
@@ -365,7 +366,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
   Widget build(BuildContext context) {
     return PopScope(
       canPop: false,
-      onPopInvoked: (didPop) {
+      onPopInvokedWithResult: (didPop, result) {
         if (!didPop) _handleExit();
       },
       child: Scaffold(
