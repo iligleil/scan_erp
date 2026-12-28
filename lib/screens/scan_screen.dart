@@ -614,7 +614,10 @@ class _ScanScreenState extends State<ScanScreen> {
     if (choice == 'save') {
       final snapshot = _copyItems(_scannedItems);
       final saved = await _persist(snapshot);
-      if (!mounted || !saved) return;
+      if (!mounted || !saved) {
+        _isExitDialogOpen = false;
+        return;
+      }
       _savedItemsSnapshot = snapshot;
     } else {
       setState(() {
@@ -624,7 +627,10 @@ class _ScanScreenState extends State<ScanScreen> {
         _lastItem = _scannedItems.isEmpty ? null : _scannedItems.first;
       });
       final restored = await _persist();
-      if (!mounted || !restored) return;
+      if (!mounted || !restored) {
+        _isExitDialogOpen = false;
+        return;
+      }
     }
 
     if (!mounted) return;
