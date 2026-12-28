@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -64,8 +65,8 @@ class ExportService {
 
       return result.status == ShareResultStatus.success;
     } catch (e, stackTrace) {
-      print("Ошибка передачи документа: $e");
-      print(stackTrace);
+      debugPrint("Ошибка передачи документа: $e");
+      debugPrintStack(stackTrace: stackTrace);
       return false;
     }
   }
