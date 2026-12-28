@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scan_erp/screens/document_list_screen.dart';
+import 'package:scan_erp/models/inventory_document.dart';
 import 'package:scan_erp/models/scanned_item.dart';
 import 'package:scan_erp/services/document_storage_service.dart';
 import 'package:scan_erp/services/scanner_parser.dart';
@@ -81,4 +82,40 @@ void main() {
     expect(find.text('Документы инвентаризации'), findsOneWidget);
     expect(find.textContaining('Нет документов инвентаризации'), findsOneWidget);
   });
+
+  testWidgets('long press enables multi-document selection', (tester) async {
+    final documents = [
+      InventoryDocument(
+        name: 'Документ 1',
+        path: '/documents/1.json',
+        updatedAt: DateTime(2026, 12, 1),
+        itemCount: 2,
+      ),
+      InventoryDocument(
+        name: 'Документ 2',
+        path: '/documents/2.json',
+        updatedAt: DateTime(2026, 12, 2),
+        itemCount: 4,
+      ),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DocumentListScreen(loadDocuments: () async => documents),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.longPress(find.text('Документ 1'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Выбрано: 1'), findsOneWidget);
+    expect(find.byTooltip('Поделиться выбранными документами'), findsOneWidget);
+
+    await tester.tap(find.text('Документ 2'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Выбрано: 2'), findsOneWidget);
+  });
+
 }
