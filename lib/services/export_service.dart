@@ -4,19 +4,19 @@ import 'package:file_picker/file_picker.dart';
 import '../models/scanned_item.dart';
 
 class ExportService {
-  static Future<void> exportToInventoryJson(List<ScannedItem> items) async {
-    if (items.isEmpty) return;
+  /// Returns true only when the user selected a destination and the file was saved.
+  /// Cancelling the save dialog or an export error returns false.
+  static Future<bool> exportToInventoryJson(List<ScannedItem> items) async {
+    if (items.isEmpty) return false;
 
     try {
-      // 1. Формируем данные (в точности как в main_old.dart)
-      List<Map<String, dynamic>> exportData = items.map((item) {
+      final List<Map<String, dynamic>> exportData = items.map((item) {
         Map<String, dynamic> details = {};
         try {
           details = jsonDecode(item.fullContent);
         } catch (e) {
-          // Если JSON битый, пытаемся вытащить GUID регуляркой
-          RegExp guidRegex = RegExp(r'"GUID":\s*"([^"]+)"', caseSensitive: false);
-          RegExp orgRegex = RegExp(r'"ORG":\s*"([^"]+)"', caseSensitive: false);
+          final RegExp guidRegex = RegExp(r'"GUID":\s*"([^"]+)"', caseSensitive: false);
+          final RegExp orgRegex = RegExp(r'"ORG":\s*"([^"]+)"', caseSensitive: false);
           details = {
             "ORG": orgRegex.firstMatch(item.fullContent)?.group(1) ?? "",
             "GUID": guidRegex.firstMatch(item.fullContent)?.group(1) ?? "",
@@ -26,29 +26,32 @@ class ExportService {
         return {
           "ORG": details["ORG"] ?? "",
           "NAME": item.displayTitle,
-          "GUID": details["GUID"] ?? "",
+          "GUID": details["GUID"] ?? item.guid,
           "COUNT": item.quantity,
         };
       }).toList();
 
-      String jsonString = const JsonEncoder.withIndent('  ').convert(exportData);
-      Uint8List bytes = Uint8List.fromList(utf8.encode(jsonString));
+      final String jsonString =
+          const JsonEncoder.withIndent('  ').convert(exportData);
+      final Uint8List bytes = Uint8List.fromList(utf8.encode(jsonString));
 
-      // 2. Имя файла
       final now = DateTime.now();
-      String timestamp = "${now.year}${now.month}${now.day}_${now.hour}${now.minute}";
-      String fileName = "inventory_$timestamp.json";
+      final timestamp =
+          "${now.year}${now.month}${now.day}_${now.hour}${now.minute}";
+      final fileName = "inventory_$timestamp.json";
 
-      // 3. Сохранение через системный диалог (самый стабильный метод)
-      await FilePicker.platform.saveFile(
+      final String? savedPath = await FilePicker.platform.saveFile(
         dialogTitle: 'Сохранить результат',
         fileName: fileName,
         type: FileType.custom,
         allowedExtensions: ['json'],
         bytes: bytes,
       );
+
+      return savedPath != null && savedPath.isNotEmpty;
     } catch (e) {
       print("Ошибка экспорта: $e");
+      return false;
     }
   }
 }
