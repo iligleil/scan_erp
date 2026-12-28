@@ -284,8 +284,7 @@ class _ScanScreenState extends State<ScanScreen> {
     if (_scannedItems.isEmpty) return false;
     _focusNode.unfocus();
     await _saveQueue.catchError((Object _) {});
-    final shared =
-        await ExportService.exportToInventoryJson(_scannedItems);
+    final shared = await ExportService.exportDocument(widget.document);
     if (mounted) _requestFocus();
     return shared;
   }
