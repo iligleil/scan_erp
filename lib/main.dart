@@ -161,7 +161,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
   }
 
   Future<void> _handleExit() async {
-    if (_exitDialogOpen || !mounted) return;
+    if (_exitDialogOpen || _lowBatteryDialogOpen || !mounted) return;
 
     if (_scannedItems.isEmpty) {
       await SystemNavigator.pop();
