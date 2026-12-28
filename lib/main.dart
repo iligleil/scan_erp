@@ -121,7 +121,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
         title: const Text('Низкий заряд ТСД'),
         content: Text(
           'Заряд сканера составляет $_batteryLevel%. '
-          'Рекомендуем сохранить текущую инвентаризацию, чтобы не потерять данные.',
+          'Рекомендуем передать текущую инвентаризацию, чтобы не потерять данные.',
         ),
         actions: [
           TextButton(
@@ -130,22 +130,22 @@ class _InventoryScreenState extends State<InventoryScreen> {
           ),
           FilledButton(
             onPressed: () async {
-              final saved = await _saveDocument();
+              final saved = await _shareDocument();
               if (!mounted || !dialogContext.mounted) return;
               if (saved) {
                 Navigator.of(dialogContext).pop();
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Инвентаризация сохранена')),
+                  const SnackBar(content: Text('Документ передан в приложение')),
                 );
               } else {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text('Сохранение отменено или не удалось'),
+                    content: Text('Передача отменена или не удалась'),
                   ),
                 );
               }
             },
-            child: const Text('СОХРАНИТЬ'),
+            child: const Text('ПЕРЕДАТЬ'),
           ),
         ],
       ),
@@ -173,11 +173,11 @@ class _InventoryScreenState extends State<InventoryScreen> {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Сохранить инвентаризацию?'),
+        title: const Text('Передать инвентаризацию?'),
         content: Text(
           'В документе ${_scannedItems.length} '
           '${_scannedItems.length == 1 ? 'позиция' : 'позиций'}. '
-          'При выходе без сохранения данные будут потеряны.',
+          'При выходе без передачи данные будут потеряны.',
         ),
         actions: [
           TextButton(
@@ -186,11 +186,11 @@ class _InventoryScreenState extends State<InventoryScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop('discard'),
-            child: const Text('ВЫЙТИ БЕЗ СОХРАНЕНИЯ'),
+            child: const Text('ВЫЙТИ БЕЗ ПЕРЕДАЧИ'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop('save'),
-            child: const Text('СОХРАНИТЬ'),
+            child: const Text('ПЕРЕДАТЬ'),
           ),
         ],
       ),
@@ -205,20 +205,20 @@ class _InventoryScreenState extends State<InventoryScreen> {
     }
 
     if (decision == 'save') {
-      final saved = await _saveDocument();
+      final saved = await _shareDocument();
       if (saved && mounted) {
         await SystemNavigator.pop();
       } else if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Сохранение отменено или не удалось. Вы остались в документе.'),
+            content: Text('Передача отменена или не удалась. Вы остались в документе.'),
           ),
         );
       }
     }
   }
 
-  Future<bool> _saveDocument() async {
+  Future<bool> _shareDocument() async {
     if (_scannedItems.isEmpty) return false;
     _focusNode.unfocus();
     final saved = await ExportService.exportToInventoryJson(_scannedItems);
@@ -390,15 +390,15 @@ class _InventoryScreenState extends State<InventoryScreen> {
         ),
         floatingActionButton: FloatingActionButton(
           onPressed: () async {
-            final saved = await _saveDocument();
+            final saved = await _shareDocument();
             if (saved && mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Инвентаризация сохранена')),
+                const SnackBar(content: Text('Документ передан в приложение')),
               );
             }
           },
           backgroundColor: const Color(0xFF003387),
-          child: const Icon(Icons.save, color: Colors.white),
+          child: const Icon(Icons.share, color: Colors.white),
         ),
       ),
     );
