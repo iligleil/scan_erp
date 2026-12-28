@@ -602,8 +602,14 @@ class _ScanScreenState extends State<ScanScreen> {
       ),
     );
 
-    _isExitDialogOpen = false;
-    if (!mounted || choice == null || choice == 'cancel') return;
+    if (!mounted) {
+      _isExitDialogOpen = false;
+      return;
+    }
+    if (choice == null || choice == 'cancel') {
+      _isExitDialogOpen = false;
+      return;
+    }
 
     if (choice == 'save') {
       final snapshot = _copyItems(_scannedItems);
@@ -623,6 +629,7 @@ class _ScanScreenState extends State<ScanScreen> {
 
     if (!mounted) return;
     setState(() => _hasUnsavedChanges = false);
+    _isExitDialogOpen = false;
     Navigator.of(context).pop();
   }
 
