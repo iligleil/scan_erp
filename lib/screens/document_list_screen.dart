@@ -7,7 +7,10 @@ import '../services/document_storage_service.dart';
 import 'scan_screen.dart';
 
 class DocumentListScreen extends StatefulWidget {
-  const DocumentListScreen({super.key});
+  const DocumentListScreen({super.key, this.loadDocuments});
+
+  // Allows the screen to be tested without relying on the device file system.
+  final Future<List<InventoryDocument>> Function()? loadDocuments;
 
   @override
   State<DocumentListScreen> createState() => _DocumentListScreenState();
@@ -33,7 +36,8 @@ class _DocumentListScreenState extends State<DocumentListScreen> {
     }
 
     try {
-      final documents = await DocumentStorageService.listDocuments();
+      final documents = await (widget.loadDocuments?.call() ??
+          DocumentStorageService.listDocuments());
       if (!mounted) return;
       setState(() {
         _documents = documents;
