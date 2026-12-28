@@ -44,7 +44,7 @@ class _DocumentListScreenState extends State<DocumentListScreen> {
     if (selected.isEmpty) return;
 
     final messenger = ScaffoldMessenger.of(context);
-    final shared = await ExportService.exportDocumentsToInventoryJson(selected);
+    final shared = await ExportService.exportDocuments(selected);
     if (!mounted) return;
     messenger.showSnackBar(
       SnackBar(
