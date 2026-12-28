@@ -134,8 +134,23 @@ class _ScanScreenState extends State<ScanScreen> {
     _hasUnsavedChanges = true;
   }
 
-  Future<bool> _persist() async {
-    final snapshot = _copyItems(_scannedItems);
+  bool _itemsEqual(List<ScannedItem> first, List<ScannedItem> second) {
+    if (first.length != second.length) return false;
+    for (var index = 0; index < first.length; index++) {
+      final a = first[index];
+      final b = second[index];
+      if (a.fullContent != b.fullContent ||
+          a.displayTitle != b.displayTitle ||
+          a.guid != b.guid ||
+          a.quantity != b.quantity) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  Future<bool> _persist([List<ScannedItem>? items]) async {
+    final snapshot = _copyItems(items ?? _scannedItems);
 
     final saveOperation = _saveQueue
         .catchError((Object _) {})
@@ -165,7 +180,7 @@ class _ScanScreenState extends State<ScanScreen> {
   }
 
   void _processCode(String rawCode) {
-    if (_isBlockScanner || _isLoading || _loadFailed) return;
+    if (_isBlockScanner || _isLoading || _loadFailed || _isExitDialogOpen) return;
 
     final result = ScannerParser.parseRawCode(rawCode);
     final scannedGuid = result['guid']?.toString() ?? '';
@@ -545,12 +560,13 @@ class _ScanScreenState extends State<ScanScreen> {
 
   Future<void> _saveManually() async {
     final messenger = ScaffoldMessenger.of(context);
-    final saved = await _persist();
+    final snapshot = _copyItems(_scannedItems);
+    final saved = await _persist(snapshot);
     if (!mounted || !saved) return;
 
     setState(() {
-      _savedItemsSnapshot = _copyItems(_scannedItems);
-      _hasUnsavedChanges = false;
+      _savedItemsSnapshot = snapshot;
+      _hasUnsavedChanges = !_itemsEqual(_scannedItems, snapshot);
     });
     messenger.showSnackBar(
       const SnackBar(content: Text('Документ сохранён')),
@@ -590,9 +606,10 @@ class _ScanScreenState extends State<ScanScreen> {
     if (!mounted || choice == null || choice == 'cancel') return;
 
     if (choice == 'save') {
-      final saved = await _persist();
+      final snapshot = _copyItems(_scannedItems);
+      final saved = await _persist(snapshot);
       if (!mounted || !saved) return;
-      _savedItemsSnapshot = _copyItems(_scannedItems);
+      _savedItemsSnapshot = snapshot;
     } else {
       setState(() {
         _scannedItems
@@ -617,77 +634,78 @@ class _ScanScreenState extends State<ScanScreen> {
         if (!didPop) unawaited(_confirmExit());
       },
       child: Scaffold(
-      backgroundColor: const Color(0xFFF4F7F9),
-      appBar: AppBar(
-        title: Text(widget.document.name),
-        actions: [
-          IconButton(
-            tooltip: 'Очистить документ',
-            icon: const Icon(Icons.delete_sweep_outlined, size: 28),
-            onPressed: _isLoading || _scannedItems.isEmpty
-                ? null
-                : _confirmClear,
-          ),
-          IconButton(
-            tooltip: 'Передать в Express',
-            icon: const Icon(Icons.share),
-            onPressed: _isLoading || _scannedItems.isEmpty
-                ? null
-                : () async {
-                    final messenger = ScaffoldMessenger.of(context);
-                    final shared = await _shareDocument();
-                    if (!mounted) return;
-                    messenger.showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          shared
-                              ? 'Передача документа запущена'
-                              : 'Передача отменена или не удалась',
-                        ),
-                      ),
-                    );
-                  },
-          ),
-        ],
-      ),
-      floatingActionButton: _isLoading || _loadFailed
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: _saveManually,
-              backgroundColor: const Color(0xFF003387),
-              foregroundColor: Colors.white,
-              icon: const Icon(Icons.save_outlined),
-              label: const Text('Сохранить'),
+        backgroundColor: const Color(0xFFF4F7F9),
+        appBar: AppBar(
+          title: Text(widget.document.name),
+          actions: [
+            IconButton(
+              tooltip: 'Очистить документ',
+              icon: const Icon(Icons.delete_sweep_outlined, size: 28),
+              onPressed: _isLoading || _scannedItems.isEmpty
+                  ? null
+                  : _confirmClear,
             ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _loadFailed
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
+            IconButton(
+              tooltip: 'Передать в Express',
+              icon: const Icon(Icons.share),
+              onPressed: _isLoading || _scannedItems.isEmpty
+                  ? null
+                  : () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      final shared = await _shareDocument();
+                      if (!mounted) return;
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            shared
+                                ? 'Передача документа запущена'
+                                : 'Передача отменена или не удалась',
+                          ),
+                        ),
+                      );
+                    },
+            ),
+          ],
+        ),
+        floatingActionButton: _isLoading || _loadFailed
+            ? null
+            : FloatingActionButton.extended(
+                onPressed: _saveManually,
+                backgroundColor: const Color(0xFF003387),
+                foregroundColor: Colors.white,
+                icon: const Icon(Icons.save_outlined),
+                label: const Text('Сохранить'),
+              ),
+        body: _isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : _loadFailed
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('Не удалось открыть документ'),
+                        const SizedBox(height: 12),
+                        FilledButton(
+                          onPressed: () {
+                            setState(() {
+                              _isLoading = true;
+                              _loadFailed = false;
+                            });
+                            _loadDocument();
+                          },
+                          child: const Text('ПОВТОРИТЬ'),
+                        ),
+                      ],
+                    ),
+                  )
+                : Column(
                     children: [
-                      const Text('Не удалось открыть документ'),
-                      const SizedBox(height: 12),
-                      FilledButton(
-                        onPressed: () {
-                          setState(() {
-                            _isLoading = true;
-                            _loadFailed = false;
-                          });
-                          _loadDocument();
-                        },
-                        child: const Text('ПОВТОРИТЬ'),
-                      ),
+                      _buildScannerInput(),
+                      Expanded(child: _buildItemList()),
                     ],
                   ),
-                )
-              : Column(
-                  children: [
-                    _buildScannerInput(),
-                    Expanded(child: _buildItemList()),
-                  ],
-                ),
       ),
     );
   }
+}
 }
