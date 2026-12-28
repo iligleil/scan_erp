@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../models/inventory_document.dart';
 import '../services/document_storage_service.dart';
+import '../services/export_service.dart';
 import 'scan_screen.dart';
 
 class DocumentListScreen extends StatefulWidget {
@@ -20,6 +21,42 @@ class _DocumentListScreenState extends State<DocumentListScreen> {
   List<InventoryDocument> _documents = [];
   bool _isLoading = true;
   String? _loadError;
+  final Set<String> _selectedDocumentPaths = {};
+
+  bool get _isSelectionMode => _selectedDocumentPaths.isNotEmpty;
+
+  void _toggleSelection(InventoryDocument document) {
+    setState(() {
+      if (!_selectedDocumentPaths.add(document.path)) {
+        _selectedDocumentPaths.remove(document.path);
+      }
+    });
+  }
+
+  void _selectDocument(InventoryDocument document) {
+    setState(() => _selectedDocumentPaths.add(document.path));
+  }
+
+  Future<void> _shareSelectedDocuments() async {
+    final selected = _documents
+        .where((document) => _selectedDocumentPaths.contains(document.path))
+        .toList();
+    if (selected.isEmpty) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    final shared = await ExportService.exportDocumentsToInventoryJson(selected);
+    if (!mounted) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          shared
+              ? 'Передача ${selected.length} документов запущена'
+              : 'Передача отменена или не удалась',
+        ),
+      ),
+    );
+    if (shared) setState(_selectedDocumentPaths.clear);
+  }
 
   @override
   void initState() {
@@ -126,22 +163,43 @@ class _DocumentListScreenState extends State<DocumentListScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF4F7F9),
       appBar: AppBar(
-        title: const Text('Документы инвентаризации'),
-        actions: [
-          IconButton(
-            tooltip: 'Обновить список',
-            onPressed: _loadDocuments,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
+        title: Text(
+          _isSelectionMode
+              ? 'Выбрано: ${_selectedDocumentPaths.length}'
+              : 'Документы инвентаризации',
+        ),
+        leading: _isSelectionMode
+            ? IconButton(
+                tooltip: 'Отменить выделение',
+                onPressed: () => setState(_selectedDocumentPaths.clear),
+                icon: const Icon(Icons.close),
+              )
+            : null,
+        actions: _isSelectionMode
+            ? [
+                IconButton(
+                  tooltip: 'Поделиться выбранными документами',
+                  onPressed: _shareSelectedDocuments,
+                  icon: const Icon(Icons.share),
+                ),
+              ]
+            : [
+                IconButton(
+                  tooltip: 'Обновить список',
+                  onPressed: _loadDocuments,
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
       ),
       body: _buildBody(),
-      floatingActionButton: FloatingActionButton(
-        tooltip: 'Новая инвентаризация',
-        onPressed: _createAndOpenDocument,
-        backgroundColor: const Color(0xFF003387),
-        child: const Icon(Icons.add, color: Colors.white),
-      ),
+      floatingActionButton: _isSelectionMode
+          ? null
+          : FloatingActionButton(
+              tooltip: 'Новая инвентаризация',
+              onPressed: _createAndOpenDocument,
+              backgroundColor: const Color(0xFF003387),
+              child: const Icon(Icons.add, color: Colors.white),
+            ),
     );
   }
 
@@ -203,7 +261,9 @@ class _DocumentListScreenState extends State<DocumentListScreen> {
           final document = _documents[index];
           return Dismissible(
             key: ValueKey(document.path),
-            direction: DismissDirection.endToStart,
+            direction: _isSelectionMode
+                ? DismissDirection.none
+                : DismissDirection.endToStart,
             confirmDismiss: (_) => _confirmDelete(document),
             onDismissed: (_) => unawaited(_deleteDocument(document)),
             background: Container(
@@ -226,12 +286,25 @@ class _DocumentListScreenState extends State<DocumentListScreen> {
             child: Card(
               margin: EdgeInsets.zero,
               child: ListTile(
-                onTap: () => _openDocument(document),
-                leading: const Icon(
-                  Icons.description_outlined,
-                  color: Color(0xFF003387),
-                  size: 30,
-                ),
+                selected: _selectedDocumentPaths.contains(document.path),
+                selectedTileColor: const Color(0xFFE8F0FE),
+                onLongPress: () => _selectDocument(document),
+                onTap: () => _isSelectionMode
+                    ? _toggleSelection(document)
+                    : _openDocument(document),
+                leading: _isSelectionMode
+                    ? Icon(
+                        _selectedDocumentPaths.contains(document.path)
+                            ? Icons.check_circle
+                            : Icons.radio_button_unchecked,
+                        color: const Color(0xFF003387),
+                        size: 28,
+                      )
+                    : const Icon(
+                        Icons.description_outlined,
+                        color: Color(0xFF003387),
+                        size: 30,
+                      ),
                 title: Text(
                   document.name,
                   style: const TextStyle(fontWeight: FontWeight.bold),
@@ -239,7 +312,9 @@ class _DocumentListScreenState extends State<DocumentListScreen> {
                 subtitle: Text(
                   'Позиций: ${document.itemCount} · Обновлён: ${_formatDate(document.updatedAt)}',
                 ),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: _isSelectionMode
+                    ? null
+                    : const Icon(Icons.chevron_right),
               ),
             ),
           );
