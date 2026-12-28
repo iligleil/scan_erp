@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../models/inventory_document.dart';
@@ -95,12 +97,14 @@ class _DocumentListScreenState extends State<DocumentListScreen> {
   }
 
   Future<void> _deleteDocument(InventoryDocument document) async {
+    // Remove the row immediately after the swipe animation completes.
+    setState(() {
+      _documents.removeWhere((item) => item.path == document.path);
+    });
+
     try {
       await DocumentStorageService.deleteDocument(document.path);
       if (!mounted) return;
-      setState(() {
-        _documents.removeWhere((item) => item.path == document.path);
-      });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Документ удалён')),
       );
@@ -197,7 +201,7 @@ class _DocumentListScreenState extends State<DocumentListScreen> {
             key: ValueKey(document.path),
             direction: DismissDirection.endToStart,
             confirmDismiss: (_) => _confirmDelete(document),
-            onDismissed: (_) => _deleteDocument(document),
+            onDismissed: (_) => unawaited(_deleteDocument(document)),
             background: Container(
               margin: const EdgeInsets.symmetric(vertical: 2),
               decoration: BoxDecoration(
