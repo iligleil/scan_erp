@@ -391,9 +391,10 @@ class _InventoryScreenState extends State<InventoryScreen> {
         ),
         floatingActionButton: FloatingActionButton(
           onPressed: () async {
+            final messenger = ScaffoldMessenger.of(context);
             final shared = await _shareDocument();
             if (shared && mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
+              messenger.showSnackBar(
                 const SnackBar(content: Text('Передача документа запущена')),
               );
             }
